@@ -465,6 +465,19 @@ const CustomLanguageList: FC = () => {
   const { t, i18n } = useTranslation()
   const { languages } = useLanguages()
   const [isAdding, setIsAdding] = useState(false)
+  const addButtonRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (isAdding || !restoreFocusRef.current) return
+    restoreFocusRef.current = false
+    addButtonRef.current?.focus()
+  }, [isAdding])
+
+  const cancelAdding = () => {
+    restoreFocusRef.current = true
+    setIsAdding(false)
+  }
 
   const customLanguages = useMemo(
     () =>
@@ -500,10 +513,11 @@ const CustomLanguageList: FC = () => {
           <AddCustomLanguageForm
             languages={languages ?? []}
             onAdded={() => setIsAdding(false)}
-            onCancel={() => setIsAdding(false)}
+            onCancel={cancelAdding}
           />
         ) : (
           <Button
+            ref={addButtonRef}
             type="button"
             variant="outline"
             size="sm"
@@ -574,7 +588,9 @@ const AddCustomLanguageForm: FC<{ languages: TranslateLanguage[]; onAdded?: () =
   }
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Enter') {
+    // Keys from the portaled emoji picker bubble here through the React tree; leave them to the picker.
+    if (!event.currentTarget.contains(event.target as Node)) return
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault()
       void handleAdd()
     } else if (event.key === 'Escape') {
@@ -649,6 +665,14 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
   const [value, setValue] = useState(language.value)
   const [emoji, setEmoji] = useState(language.emoji)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (editing || !restoreFocusRef.current) return
+    restoreFocusRef.current = false
+    editButtonRef.current?.focus()
+  }, [editing])
 
   useEffect(() => {
     setValue(language.value)
@@ -674,11 +698,14 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
     setValue(language.value)
     setEmoji(language.emoji)
     setNameErrorKey(null)
+    restoreFocusRef.current = true
     setEditing(false)
   }
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Enter') {
+    // Keys from the portaled emoji picker bubble here through the React tree; leave them to the picker.
+    if (!event.currentTarget.contains(event.target as Node)) return
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault()
       void handleSave()
     } else if (event.key === 'Escape') {
@@ -696,6 +723,7 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">{language.value}</span>
           <span className="shrink-0 font-mono text-xs text-foreground-tertiary">{language.langCode}</span>
           <IconButton
+            ref={editButtonRef}
             size="xs"
             onClick={() => setEditing(true)}
             aria-label={t('common.edit')}
