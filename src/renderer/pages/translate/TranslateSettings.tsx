@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ChevronDown, PenLine, Plus, X } from 'lucide-react'
-import type { FC, KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { FC, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -539,6 +539,21 @@ type ValidLanguageForm = { value: string; langCode: PersistedLangCode; emoji: st
 type LanguageFormValidation = { ok: false; error: FormError } | { ok: true; data: ValidLanguageForm }
 const customLanguageFieldSubtitleClassName = 'text-xs font-medium leading-4 text-muted-foreground'
 
+// The enclosing PageSidePanel dismisses on Escape from a document capture listener, so the form takes
+// Escape at window capture. Keys from the portaled emoji picker are outside the form and left to it.
+const useCancelOnEscape = (formRef: RefObject<HTMLElement | null>, onCancel: () => void) => {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !formRef.current?.contains(event.target as Node)) return
+      event.preventDefault()
+      event.stopPropagation()
+      onCancel()
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [formRef, onCancel])
+}
+
 const AddCustomLanguageForm: FC<{ languages: TranslateLanguage[]; onAdded?: () => void; onCancel?: () => void }> = ({
   languages,
   onAdded,
@@ -587,20 +602,18 @@ const AddCustomLanguageForm: FC<{ languages: TranslateLanguage[]; onAdded?: () =
     onAdded?.()
   }
 
+  const formRef = useRef<HTMLDivElement>(null)
+  useCancelOnEscape(formRef, () => onCancel?.())
+
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    // Keys from the portaled emoji picker bubble here through the React tree; leave them to the picker.
-    if (!event.currentTarget.contains(event.target as Node)) return
-    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-      event.preventDefault()
-      void handleAdd()
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      onCancel?.()
-    }
+    // Only text fields submit; buttons, including the portaled emoji options, keep their own Enter activation.
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+    event.preventDefault()
+    void handleAdd()
   }
 
   return (
-    <div className="space-y-3 rounded-lg bg-muted/20 p-3" onKeyDown={handleKeyDown}>
+    <div ref={formRef} className="space-y-3 rounded-lg bg-muted/20 p-3" onKeyDown={handleKeyDown}>
       <Field>
         <FieldLabel htmlFor={nameId} className={customLanguageFieldSubtitleClassName}>
           {t('settings.translate.custom.value.label')}
@@ -702,16 +715,14 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
     setEditing(false)
   }
 
+  const formRef = useRef<HTMLDivElement>(null)
+  useCancelOnEscape(formRef, handleCancel)
+
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    // Keys from the portaled emoji picker bubble here through the React tree; leave them to the picker.
-    if (!event.currentTarget.contains(event.target as Node)) return
-    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-      event.preventDefault()
-      void handleSave()
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      handleCancel()
-    }
+    // Only text fields submit; buttons, including the portaled emoji options, keep their own Enter activation.
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+    event.preventDefault()
+    void handleSave()
   }
 
   if (!editing) {
@@ -727,7 +738,7 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
             size="xs"
             onClick={() => setEditing(true)}
             aria-label={t('common.edit')}
-            className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-transparent">
+            className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-transparent focus-visible:opacity-100">
             <PenLine size={10} />
           </IconButton>
           <IconButton
@@ -754,7 +765,7 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
   }
 
   return (
-    <div className="space-y-3 rounded-lg bg-muted/20 p-3" onKeyDown={handleKeyDown}>
+    <div ref={formRef} className="space-y-3 rounded-lg bg-muted/20 p-3" onKeyDown={handleKeyDown}>
       <Field>
         <FieldLabel htmlFor={nameId} className={customLanguageFieldSubtitleClassName}>
           {t('settings.translate.custom.value.label')}
