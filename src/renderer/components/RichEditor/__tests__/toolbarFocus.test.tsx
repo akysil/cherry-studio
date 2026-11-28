@@ -54,13 +54,13 @@ describe('RichEditor toolbar focus', () => {
 
   it('is a single Tab stop between the field before it and the editor body', async () => {
     const user = userEvent.setup()
-    const { container } = render(
+    render(
       <>
         <input aria-label="Title" />
         <RichEditor initialContent="hello world" autoFocus={false} ariaLabel="Content" />
       </>
     )
-    const editingSurface = container.querySelector<HTMLElement>('[contenteditable="true"]')!
+    const editingSurface = screen.getByLabelText('Content')
     const bold = screen.getByRole('button', { name: t('richEditor.toolbar.bold') })
 
     act(() => screen.getByRole('textbox', { name: 'Title' }).focus())
@@ -76,6 +76,7 @@ describe('RichEditor toolbar focus', () => {
   it('moves between enabled buttons with the arrow, Home and End keys', async () => {
     const user = userEvent.setup()
     render(<RichEditor initialContent="hello world" autoFocus={false} ariaLabel="Content" />)
+    const editingSurface = screen.getByLabelText('Content')
     const bold = screen.getByRole('button', { name: t('richEditor.toolbar.bold') })
     const italic = screen.getByRole('button', { name: t('richEditor.toolbar.italic') })
     const link = screen.getByRole('button', { name: t('richEditor.toolbar.link') })
@@ -91,8 +92,32 @@ describe('RichEditor toolbar focus', () => {
     await user.keyboard('{End}')
     expect(link).toHaveFocus()
 
-    // The button that last had focus is where Tab re-enters the toolbar.
-    expect(link).toHaveAttribute('tabindex', '0')
-    expect(bold).toHaveAttribute('tabindex', '-1')
+    // Tab leaves for the body, and Shift+Tab re-enters on the button that last had focus.
+    await user.tab()
+    expect(editingSurface).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(link).toHaveFocus()
+  })
+
+  it('keeps an open formula editor out of the toolbar group', async () => {
+    const user = userEvent.setup()
+    render(<RichEditor initialContent="hello world" autoFocus={false} ariaLabel="Content" />)
+    const toolbar = screen.getByRole('toolbar', { name: t('richEditor.toolbar.label') })
+    const bold = screen.getByRole('button', { name: t('richEditor.toolbar.bold') })
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('openMathDialog', { detail: { defaultValue: '', onSubmit: vi.fn(), onFormulaChange: vi.fn() } })
+      )
+    })
+    const formula = await screen.findByPlaceholderText(t('richEditor.math.placeholder'))
+    expect(formula).toHaveFocus()
+    expect(toolbar).not.toContainElement(formula)
+
+    // From the formula editor, Shift+Tab passes through the toolbar's single stop and then leaves it.
+    await user.tab({ shift: true })
+    expect(bold).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(toolbar).not.toContainElement(document.activeElement as HTMLElement)
   })
 })

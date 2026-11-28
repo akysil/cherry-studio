@@ -185,52 +185,55 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     buttonRefs.current.get(enabledIds[nextIndex])?.focus()
   }
 
+  // The formula and image editors stay outside the toolbar group: they are separate widgets with their own controls.
   return (
-    <ToolbarWrapper data-testid="rich-editor-toolbar" role="toolbar" aria-label={t('richEditor.toolbar.label')}>
-      {toolbarItems.map((item) => {
-        if (item.type === 'divider') {
-          return <ToolbarDivider key={item.id} />
-        }
+    <>
+      <ToolbarWrapper data-testid="rich-editor-toolbar" role="toolbar" aria-label={t('richEditor.toolbar.label')}>
+        {toolbarItems.map((item) => {
+          if (item.type === 'divider') {
+            return <ToolbarDivider key={item.id} />
+          }
 
-        const Icon = item.icon
-        const command = item.command
+          const Icon = item.icon
+          const command = item.command
 
-        if (!Icon || !command) {
-          return null
-        }
+          if (!Icon || !command) {
+            return null
+          }
 
-        const isActive = getFormattingState(formattingState, command)
-        const isDisabled = getDisabledState(formattingState, command)
-        const tooltipText = getTooltipText(t, command)
+          const isActive = getFormattingState(formattingState, command)
+          const isDisabled = getDisabledState(formattingState, command)
+          const tooltipText = getTooltipText(t, command)
 
-        // The update guard reads DOM focus, so toolbar presses must not blur the editor before commands run.
-        const buttonElement = (
-          <ToolbarButton
-            ref={(button) => {
-              if (button) buttonRefs.current.set(item.id, button)
-              else buttonRefs.current.delete(item.id)
-            }}
-            tabIndex={item.id === tabStopId ? 0 : -1}
-            onFocus={() => setFocusedId(item.id)}
-            onKeyDown={(event) => handleButtonKeyDown(event, item.id)}
-            $active={isActive}
-            data-active={isActive}
-            disabled={isDisabled}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => handleCommand(command)}
-            data-testid={`toolbar-${command}`}
-            aria-label={tooltipText}
-            aria-pressed={isActive}>
-            <Icon color="currentColor" />
-          </ToolbarButton>
-        )
+          // The update guard reads DOM focus, so toolbar presses must not blur the editor before commands run.
+          const buttonElement = (
+            <ToolbarButton
+              ref={(button) => {
+                if (button) buttonRefs.current.set(item.id, button)
+                else buttonRefs.current.delete(item.id)
+              }}
+              tabIndex={item.id === tabStopId ? 0 : -1}
+              onFocus={() => setFocusedId(item.id)}
+              onKeyDown={(event) => handleButtonKeyDown(event, item.id)}
+              $active={isActive}
+              data-active={isActive}
+              disabled={isDisabled}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => handleCommand(command)}
+              data-testid={`toolbar-${command}`}
+              aria-label={tooltipText}
+              aria-pressed={isActive}>
+              <Icon color="currentColor" />
+            </ToolbarButton>
+          )
 
-        return (
-          <Tooltip key={item.id} content={tooltipText}>
-            {buttonElement}
-          </Tooltip>
-        )
-      })}
+          return (
+            <Tooltip key={item.id} content={tooltipText}>
+              {buttonElement}
+            </Tooltip>
+          )
+        })}
+      </ToolbarWrapper>
       {enableImageInsertion && (
         <ImageUploader
           visible={showImageUploader}
@@ -304,7 +307,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           }
         }}
       />
-    </ToolbarWrapper>
+    </>
   )
 }
 
