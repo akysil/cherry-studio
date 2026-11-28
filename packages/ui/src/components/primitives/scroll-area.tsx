@@ -18,6 +18,7 @@ function ScrollArea({
   orientation = 'vertical',
   viewportProps,
   contentProps,
+  style,
   ...props
 }: ScrollAreaProps) {
   const axes = orientation === 'both' ? (['vertical', 'horizontal'] as const) : [orientation]
@@ -25,6 +26,8 @@ function ScrollArea({
   return (
     <ScrollAreaPrimitive.Root
       {...props}
+      // Radix sets an inline `position: relative` that would override a positioning class.
+      style={{ position: undefined, ...style }}
       hidden={hidden}
       data-slot="scroll-area"
       type={type}
