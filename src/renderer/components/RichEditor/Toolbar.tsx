@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { LucideProps } from 'lucide-react'
-import type { ForwardRefExoticComponent, RefAttributes } from 'react'
-import React, { useEffect, useState } from 'react'
+import type { ForwardRefExoticComponent, KeyboardEvent, RefAttributes } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Tooltip } from '@cherrystudio/ui'
@@ -104,6 +104,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     onImageSelect?: (imageUrl: string) => void
     onImageCancel?: () => void
   }>({})
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const buttonRefs = useRef(new Map<string, HTMLButtonElement>())
 
   // Listen for custom events from placeholder nodes
   useEffect(() => {
@@ -161,8 +163,30 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
   const toolbarItems = getToolbarItems(enableImageInsertion, disabledCommands)
 
+  // Roving tabindex (WAI-ARIA toolbar pattern): one enabled button is the toolbar's single Tab stop.
+  const enabledIds = toolbarItems
+    .filter((item) => item.command && !getDisabledState(formattingState, item.command))
+    .map((item) => item.id)
+  const tabStopId = focusedId && enabledIds.includes(focusedId) ? focusedId : enabledIds[0]
+
+  const handleButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>, id: string) => {
+    const index = enabledIds.indexOf(id)
+    const lastIndex = enabledIds.length - 1
+    const moves: Partial<Record<string, number>> = {
+      ArrowRight: index === lastIndex ? 0 : index + 1,
+      ArrowLeft: index === 0 ? lastIndex : index - 1,
+      Home: 0,
+      End: lastIndex
+    }
+    const nextIndex = moves[event.key]
+    if (index === -1 || nextIndex === undefined) return
+
+    event.preventDefault()
+    buttonRefs.current.get(enabledIds[nextIndex])?.focus()
+  }
+
   return (
-    <ToolbarWrapper data-testid="rich-editor-toolbar">
+    <ToolbarWrapper data-testid="rich-editor-toolbar" role="toolbar" aria-label={t('richEditor.toolbar.label')}>
       {toolbarItems.map((item) => {
         if (item.type === 'divider') {
           return <ToolbarDivider key={item.id} />
@@ -182,6 +206,13 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         // The update guard reads DOM focus, so toolbar presses must not blur the editor before commands run.
         const buttonElement = (
           <ToolbarButton
+            ref={(button) => {
+              if (button) buttonRefs.current.set(item.id, button)
+              else buttonRefs.current.delete(item.id)
+            }}
+            tabIndex={item.id === tabStopId ? 0 : -1}
+            onFocus={() => setFocusedId(item.id)}
+            onKeyDown={(event) => handleButtonKeyDown(event, item.id)}
             $active={isActive}
             data-active={isActive}
             disabled={isDisabled}

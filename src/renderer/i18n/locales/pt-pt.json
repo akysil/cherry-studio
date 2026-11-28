@@ -4131,6 +4131,7 @@
   "richEditor.toolbar.image": "imagem",
   "richEditor.toolbar.inlineMath": "fórmulas matemáticas em linha",
   "richEditor.toolbar.italic": "itálico",
+  "richEditor.toolbar.label": "Formatação",
   "richEditor.toolbar.link": "link",
   "richEditor.toolbar.orderedList": "lista ordenada",
   "richEditor.toolbar.paragraph": "corpo",

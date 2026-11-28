@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { t } from 'i18next'
 import type { RefObject } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,6 +11,10 @@ vi.mock('@renderer/hooks/useCodeStyle', () => ({
 }))
 
 import RichEditor from '../RichEditor'
+
+// jsdom has no Range layout; ProseMirror measures the selection when Tab focuses the editor body.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect = () => new DOMRect()
 
 describe('RichEditor toolbar focus', () => {
   it('keeps focus and emits markdown when bold is pressed', () => {
@@ -45,5 +50,49 @@ describe('RichEditor toolbar focus', () => {
 
     expect(changes).toContain('**hello** world')
     expect(editingSurface).toHaveFocus()
+  })
+
+  it('is a single Tab stop between the field before it and the editor body', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <>
+        <input aria-label="Title" />
+        <RichEditor initialContent="hello world" autoFocus={false} ariaLabel="Content" />
+      </>
+    )
+    const editingSurface = container.querySelector<HTMLElement>('[contenteditable="true"]')!
+    const bold = screen.getByRole('button', { name: t('richEditor.toolbar.bold') })
+
+    act(() => screen.getByRole('textbox', { name: 'Title' }).focus())
+    await user.tab()
+    expect(bold).toHaveFocus()
+    await user.tab()
+    expect(editingSurface).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(bold).toHaveFocus()
+    expect(screen.getByRole('toolbar', { name: t('richEditor.toolbar.label') })).toContainElement(bold)
+  })
+
+  it('moves between enabled buttons with the arrow, Home and End keys', async () => {
+    const user = userEvent.setup()
+    render(<RichEditor initialContent="hello world" autoFocus={false} ariaLabel="Content" />)
+    const bold = screen.getByRole('button', { name: t('richEditor.toolbar.bold') })
+    const italic = screen.getByRole('button', { name: t('richEditor.toolbar.italic') })
+    const link = screen.getByRole('button', { name: t('richEditor.toolbar.link') })
+
+    act(() => bold.focus())
+    await user.keyboard('{ArrowRight}')
+    expect(italic).toHaveFocus()
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    // Undo and Redo are disabled with no history, so the last enabled button is Link.
+    expect(link).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(bold).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(link).toHaveFocus()
+
+    // The button that last had focus is where Tab re-enters the toolbar.
+    expect(link).toHaveAttribute('tabindex', '0')
+    expect(bold).toHaveAttribute('tabindex', '-1')
   })
 })
