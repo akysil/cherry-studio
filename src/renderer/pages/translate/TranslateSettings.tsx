@@ -1,6 +1,6 @@
 import { ArrowLeftRight, ChevronDown, PenLine, Plus, X } from 'lucide-react'
 import type { FC, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -541,17 +541,19 @@ const customLanguageFieldSubtitleClassName = 'text-xs font-medium leading-4 text
 
 // The enclosing PageSidePanel dismisses on Escape from a document capture listener, so the form takes
 // Escape at window capture. Keys from the portaled emoji picker are outside the form and left to it.
-const useCancelOnEscape = (formRef: RefObject<HTMLElement | null>, onCancel: () => void) => {
+const useCancelOnEscape = (formRef: RefObject<HTMLElement | null>, onCancel: () => void, active = true) => {
+  const cancel = useEffectEvent(onCancel)
   useEffect(() => {
+    if (!active) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !formRef.current?.contains(event.target as Node)) return
       event.preventDefault()
       event.stopPropagation()
-      onCancel()
+      cancel()
     }
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [formRef, onCancel])
+  }, [active, formRef])
 }
 
 const AddCustomLanguageForm: FC<{ languages: TranslateLanguage[]; onAdded?: () => void; onCancel?: () => void }> = ({
@@ -716,7 +718,7 @@ const CustomLanguageRow: FC<{ language: TranslateLanguage }> = ({ language }) =>
   }
 
   const formRef = useRef<HTMLDivElement>(null)
-  useCancelOnEscape(formRef, handleCancel)
+  useCancelOnEscape(formRef, handleCancel, editing)
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     // Only text fields submit; buttons, including the portaled emoji options, keep their own Enter activation.
