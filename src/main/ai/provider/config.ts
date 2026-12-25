@@ -40,7 +40,7 @@ import {
 } from '@shared/utils/provider'
 import { SystemProviderIds } from '@shared/utils/systemProviderId'
 
-import { declaredUpstreamBodyLimit } from '../messages/outboundMediaBudget'
+import { declaredUpstreamBodyLimit, upstreamBodyLimit } from '../messages/outboundMediaBudget'
 import type { ProviderConfig } from '../types'
 import { type AppProviderId, appProviderIds, type AppProviderSettingsMap } from '../types'
 import { customFetch } from '../utils/customFetch'
@@ -358,7 +358,8 @@ export async function resolveProviderAiSdkConfig(
             baseUrl: ctx.resolvedBaseUrl,
             apiKey: ctx.baseConfig.apiKey,
             extraHeaders: getExtraHeaders(ctx.actualProvider),
-            fallbackContextWindow: ctx.model.contextWindow
+            fallbackContextWindow: ctx.model.contextWindow,
+            fetch: withRequestBodyLimitGuard(customFetch, upstreamBodyLimit(provider))
           })
         }
         return config
@@ -504,9 +505,10 @@ export async function resolveProviderAiSdkConfig(
     : isResponsesEndpoint
       ? withResponsesSseNormalizer(baseFetch)
       : baseFetch
-  const declaredBodyLimit = declaredUpstreamBodyLimit(provider)
+  const isMessages = endpointType === ENDPOINT_TYPE.ANTHROPIC_MESSAGES || config.providerId === 'azure-anthropic'
+  const bodyLimit = isMessages ? upstreamBodyLimit(provider) : declaredUpstreamBodyLimit(provider)
   config.providerSettings.fetch =
-    declaredBodyLimit !== undefined ? withRequestBodyLimitGuard(streamFetch, declaredBodyLimit) : streamFetch
+    bodyLimit !== undefined ? withRequestBodyLimitGuard(streamFetch, bodyLimit) : streamFetch
 
   return {
     config,
